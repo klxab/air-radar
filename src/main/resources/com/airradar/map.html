@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AIR RADAR</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+    <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        #map {
+            background: #111827;
+        }
+
+        .plane-marker {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 29px;
+            color: #2563EB;
+            text-shadow: 0 0 3px white, 0 0 6px white;
+            cursor: pointer;
+        }
+
+        .plane-marker.selected {
+            color: #F59E0B;
+            font-size: 36px;
+            text-shadow: 0 0 5px white, 0 0 10px #F59E0B;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    // Improve compatibility with JavaFX WebView.
+    L.Browser.any3d = false;
+
+    const map = L.map('map', {
+        center: [47.4979, 19.0402],
+        zoom: 7,
+        zoomControl: true,
+        fadeAnimation: false,
+        zoomAnimation: false,
+        markerZoomAnimation: false
+    });
+
+    L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19,
+            updateWhenIdle: true,
+            keepBuffer: 2
+        }
+    ).addTo(map);
+
+    const aircraftMarkers = {};
+
+    let selectedAircraftId = null;
+
+    function createAircraftIcon(selected) {
+
+        return L.divIcon({
+            className: '',
+            html: selected
+                ? '<div class="plane-marker selected">✈</div>'
+                : '<div class="plane-marker">✈</div>',
+            iconSize: [36, 36],
+            iconAnchor: [18, 18]
+        });
+    }
+
+    const aircraftIcon = createAircraftIcon(false);
+
+    function updateAircraft(aircraft) {
+
+        // Keep track of aircraft in the latest API response.
+        const currentAircraftIds = new Set();
+
+        aircraft.forEach(plane => {
+
+            if (plane.lat == null || plane.lon == null || !plane.icao24) {
+                return;
+            }
+
+            const aircraftId = plane.icao24;
+
+            currentAircraftIds.add(aircraftId);
+
+            const position = [plane.lat, plane.lon];
+
+            if (aircraftMarkers[aircraftId]) {
+
+                aircraftMarkers[aircraftId].setLatLng(position);
+
+            } else {
+
+                const marker = L.marker(position, {
+                    icon: createAircraftIcon(
+                        aircraftId === selectedAircraftId
+                    )
+                }).addTo(map);
+
+                marker.on('click', function () {
+
+                    if (window.javaBridge) {
+                        window.javaBridge.selectAircraft(aircraftId);
+                    }
+                });
+
+                aircraftMarkers[aircraftId] = marker;
+            }
+
+            aircraftMarkers[aircraftId].bindPopup(
+                '<b>' + (plane.callsign || 'Unknown') + '</b>' +
+                '<br>Altitude: ' +
+                (plane.altitude ?? 'Unknown') + ' m'
+            );
+        });
+
+        // Remove markers that are missing from the latest API response.
+        Object.keys(aircraftMarkers).forEach(aircraftId => {
+
+            if (!currentAircraftIds.has(aircraftId)) {
+
+                map.removeLayer(aircraftMarkers[aircraftId]);
+
+                delete aircraftMarkers[aircraftId];
+
+                if (selectedAircraftId === aircraftId) {
+                    selectedAircraftId = null;
+                }
+            }
+        });
+
+    }
+
+    // Highlight the aircraft selected in the JavaFX list.
+    function selectAircraft(aircraftId) {
+
+        selectedAircraftId = aircraftId;
+
+        Object.keys(aircraftMarkers).forEach(id => {
+
+            aircraftMarkers[id].setIcon(
+                createAircraftIcon(id === selectedAircraftId)
+            );
+        });
+    }
+
+    function refreshMap() {
+        map.invalidateSize(true);
+    }
+
+    window.addEventListener('load', function () {
+        setTimeout(refreshMap, 500);
+        setTimeout(refreshMap, 1500);
+        setTimeout(refreshMap, 3000);
+    });
+
+    window.addEventListener('resize', refreshMap);
+
+</script>
+
+</body>
+</html>

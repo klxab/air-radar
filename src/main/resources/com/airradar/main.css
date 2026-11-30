@@ -1,0 +1,49 @@
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-background-color: #111827;
+}
+
+.label {
+    -fx-text-fill: #E5E7EB;
+}
+
+.button {
+    -fx-background-color: #2563EB;
+    -fx-text-fill: white;
+    -fx-background-radius: 6;
+    -fx-padding: 9 14;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #1D4ED8;
+}
+
+.text-field {
+    -fx-background-color: #111827;
+    -fx-text-fill: white;
+    -fx-prompt-text-fill: #9CA3AF;
+    -fx-background-radius: 6;
+    -fx-border-color: #374151;
+    -fx-border-radius: 6;
+    -fx-padding: 10;
+}
+
+.list-view {
+    -fx-background-color: #111827;
+    -fx-control-inner-background: #111827;
+    -fx-border-color: #374151;
+}
+
+.list-cell {
+    -fx-text-fill: white;
+    -fx-background-color: #111827;
+}
+
+.list-cell:filled:selected {
+    -fx-background-color: #1D4ED8;
+}
+
+.separator .line {
+    -fx-border-color: #374151;
+}
