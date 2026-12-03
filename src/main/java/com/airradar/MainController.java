@@ -89,6 +89,9 @@ public class MainController {
     private WebEngine mapEngine;
     private boolean mapLoaded = false;
 
+    // Keep the JavaScript bridge alive for the lifetime of this controller.
+    private final MapBridge mapBridge = new MapBridge();
+
     private Button refreshButton;
 
     private CompletableFuture<List<Aircraft>> activeRequest;
@@ -327,7 +330,8 @@ public class MainController {
                         JSObject window = (JSObject)
                                 mapEngine.executeScript("window");
 
-                        window.setMember("javaBridge", new MapBridge());
+                        // Use the permanent bridge reference.
+                        window.setMember("javaBridge", mapBridge);
 
                         updateMap();
 
@@ -953,18 +957,50 @@ public class MainController {
         updateBookmarkButton(aircraft);
     }
 
+    // Select an aircraft clicked on the map.
     private void selectAircraftOnMap(String icao24) {
+
+        if (icao24 == null || icao24.isBlank()) {
+            return;
+        }
 
         for (Aircraft aircraft : allAircraft) {
 
-            if (aircraft.getIcao24().equals(icao24)) {
+            if (icao24.equals(aircraft.getIcao24())) {
 
-                searchField.clear();
-                typeFilterField.clear();
-                altitudeFilterField.clear();
+                // Clear active filters so the aircraft is visible.
+                boolean filtersActive =
+                        !searchField.getText().isBlank()
+                                || !typeFilterField.getText().isBlank()
+                                || !altitudeFilterField.getText().isBlank();
 
-                aircraftList.getSelectionModel().select(aircraft);
-                aircraftList.scrollTo(aircraft);
+                if (filtersActive) {
+
+                    searchDebounce.stop();
+
+                    searchField.clear();
+                    typeFilterField.clear();
+                    altitudeFilterField.clear();
+
+                    filterAircraft();
+                }
+
+                // Find the aircraft in the current list.
+                int index = aircraftList.getItems().indexOf(aircraft);
+
+                if (index >= 0) {
+
+                    // Select it in the left panel.
+                    aircraftList.getSelectionModel().clearSelection();
+                    aircraftList.getSelectionModel().select(index);
+                    aircraftList.scrollTo(index);
+                }
+
+                // Update the details panel.
+                showAircraftDetails(aircraft);
+
+                // Highlight the clicked aircraft on the map.
+                updateMapSelection(icao24);
 
                 break;
             }
